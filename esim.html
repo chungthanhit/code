@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChungThanh eSIM (bản chạy thử)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font:15px/1.5 system-ui,sans-serif;background:#f6f8f7;color:#0f172a;display:flex;min-height:100vh}
+aside{width:250px;background:#16a34a;color:#fff;padding:16px;flex-shrink:0}aside b{display:block;font-size:1.3rem;margin-bottom:16px}
+aside a{display:block;color:#fff;text-decoration:none;padding:11px 14px;border-radius:10px;margin-bottom:4px}aside a.on{background:#fff;color:#16a34a;font-weight:700}
+.main{flex:1;min-width:0}header{background:#16a34a;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}header a{color:#fff;margin-left:12px}
+main{padding:20px;display:flex;flex-direction:column;gap:18px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.c{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.bn{color:#fff;border:0;background:linear-gradient(120deg,#2563eb,#3b82f6)}.bn.o{background:linear-gradient(120deg,#f97316,#f59e0b)}
+.pic{height:110px;border-radius:12px;display:grid;place-items:center;font-size:3rem;background:linear-gradient(120deg,#1e3a8a,#0ea5e9)}
+button,.btn{font:inherit;font-weight:700;border:0;border-radius:50px;padding:10px 18px;background:#16a34a;color:#fff;cursor:pointer;text-decoration:none;text-align:center}button:disabled{background:#e5e7eb;color:#6b7280;cursor:default}
+input,select{font:inherit;padding:11px;border:1px solid #d1d5db;border-radius:10px;width:100%}form{max-width:420px;display:flex;flex-direction:column;gap:10px}
+.price{color:#16a34a;font-size:1.3rem;font-weight:800}.warn{background:#fef3c7;padding:10px 14px;border-radius:10px;font-size:.85rem}
+.tb{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff}td,th{border:1px solid #e5e7eb;padding:8px;text-align:left}
+@media(max-width:700px){body{display:block}aside{width:auto;display:flex;overflow-x:auto;gap:6px;padding:8px}aside b{display:none}aside a{white-space:nowrap;margin:0}}
+</style></head><body>
+<aside id="menu"></aside><div class="main"><header><strong id="title"></strong><div id="user"></div></header><main id="view"></main></div>
+<script>
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+let db=load('esimdb',{users:[],orders:[],me:null,products:[
+{ten:'eSIM Nhật Bản 1GB/ngày',qg:'Nhật Bản',ngay:30,gia:311000,kho:25},
+{ten:'eSIM Nhật Bản 30GB',qg:'Nhật Bản',ngay:30,gia:289000,kho:0},
+{ten:'eSIM Việt Nam 2GB/ngày',qg:'Việt Nam',ngay:15,gia:150000,kho:10},
+{ten:'eSIM Trung Quốc 1GB/ngày',qg:'Trung Quốc',ngay:10,gia:180000,kho:8}]});
+const save=()=>{try{localStorage.setItem('esimdb',JSON.stringify(db))}catch{}};
+const e=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const vnd=n=>Number(n).toLocaleString('vi-VN')+'đ';
+const me=()=>db.users.find(u=>u.email===db.me);
+const $=id=>document.getElementById(id);
+const pages={home:'Trang chủ',shop:'Cửa hàng',kichhoat:'Kích hoạt SIM',iccid:'Kiểm tra ICCID',orders:'Đơn hàng',profile:'Cá nhân',wallet:'Ví của tôi',api:'API đối tác',support:'Hỗ trợ',admin:'Quản trị'};
+const cards=l=>'<div class="g">'+l.map(p=>`<div class="c"><div class="pic">📶</div><b>${e(p.ten)}</b><small>${e(p.qg)} · ${e(p.ngay)} ngày</small><span class="price">${vnd(p.gia)}</span><small>${p.kho>0?'Còn '+e(p.kho)+' mã':'Hết hàng'}</small><button data-buy="${db.products.indexOf(p)}" ${p.kho>0?'':'disabled'}>${p.kho>0?'Mua ngay':'Hết hàng'}</button></div>`).join('')+'</div>';
+const table=(head,rows)=>rows.length?`<div class="tb"><table><tr>${head.map(h=>'<th>'+h+'</th>').join('')}</tr>${rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')}</table></div>`:'<p>Chưa có dữ liệu.</p>';
+const auth=reg=>`<form id="${reg?'reg':'login'}">${reg?'<input name="ten" placeholder="Họ tên" required>':''}<input name="email" type="email" placeholder="Email" required><input name="mk" type="password" placeholder="Mật khẩu (từ 6 ký tự)" minlength="6" required><button>${reg?'Đăng ký':'Đăng nhập'}</button></form><div class="warn">Bản chạy thử: đừng dùng mật khẩu thật. Tài khoản đăng ký đầu tiên là quản trị viên.</div>`;
+const soon='<div class="warn">Chức năng này cần máy chủ và API của nhà cung cấp eSIM, chưa hoạt động trong bản chạy thử.</div>';
+let loc='';
+function view(k){
+ const u=me();
+ if(k==='login')return auth(false);
+ if(k==='register')return auth(true);
+ if(['orders','profile','wallet','admin'].includes(k)&&!u)return auth(false);
+ if(k==='shop'||k==='home'){
+  const l=db.products.filter(p=>!loc||p.qg===loc);
+  const chon='<div>'+['','Nhật Bản','Việt Nam','Trung Quốc'].map(q=>`<button data-loc="${q}" style="margin:0 8px 8px 0;opacity:${q===loc?1:.6}">${q||'Tất cả'}</button>`).join('')+'</div>';
+  const bn=k==='home'?'<div class="g"><div class="c bn"><h3>ESIM DU LỊCH</h3><p>Chọn gói theo quốc gia</p><a class="btn" href="#shop">Mua eSIM ngay</a></div><div class="c bn o"><h3>KÍCH HOẠT SIM</h3><p>Nạp gói nhanh chóng</p><a class="btn" href="#kichhoat">Kích hoạt SIM</a></div></div>':'';
+  return bn+'<h3>Chọn quốc gia</h3>'+chon+'<h3>eSIM nổi bật</h3>'+cards(l);
+ }
+ if(k==='orders')return table(['Mã','Gói','Giá','Trạng thái'],db.orders.filter(o=>o.email===u.email).map(o=>[o.id,e(o.ten),vnd(o.gia),o.tt]));
+ if(k==='profile')return `<div class="c"><b>${e(u.ten)}</b><span>${e(u.email)}</span><span>${u.admin?'Quản trị viên':'Khách hàng'}</span></div>`;
+ if(k==='wallet')return '<div class="c"><span>Số dư</span><span class="price">0đ</span></div>'+soon;
+ if(k==='support')return '<div class="c"><b>Hỗ trợ qua Zalo</b><a class="btn" href="https://zalo.me/0858712745" target="_blank">0858.712.745</a></div>';
+ if(k==='admin'){
+  if(!u.admin)return '<p>Bạn không có quyền vào trang này.</p>';
+  return `<h3>Đơn hàng (${db.orders.length})</h3>`+table(['Mã','Khách','Gói','Trạng thái'],db.orders.map((o,i)=>[o.id,e(o.email),e(o.ten),`<select data-tt="${i}">${['Chờ thanh toán','Đã thanh toán','Đã giao','Đã hủy'].map(t=>`<option ${t===o.tt?'selected':''}>${t}</option>`).join('')}</select>`]))
+  +'<h3>Sản phẩm</h3>'+table(['Tên','Giá','Kho',''],db.products.map((p,i)=>[e(p.ten),`<input type="number" min="0" data-sua="gia" data-i="${i}" value="${+p.gia}">`,`<input type="number" min="0" data-sua="kho" data-i="${i}" value="${+p.kho}">`,`<button data-xoa="${i}">Xóa</button>`]))
+  +'<h3>Thêm sản phẩm</h3><form id="add"><input name="ten" placeholder="Tên gói" required><select name="qg"><option>Nhật Bản</option><option>Việt Nam</option><option>Trung Quốc</option></select><input name="ngay" type="number" min="1" placeholder="Số ngày" required><input name="gia" type="number" min="0" placeholder="Giá (đ)" required><input name="kho" type="number" min="0" placeholder="Số lượng" required><button>Thêm</button></form>';
+ }
+ return soon;
+}
+function render(){
+ const k=location.hash.slice(1)||'home',u=me();
+ $('menu').innerHTML='<b>📶 ChungThanh eSIM</b>'+Object.entries(pages).filter(([p])=>p!=='admin'||u?.admin).map(([p,t])=>`<a href="#${p}" class="${p===k?'on':''}">${t}</a>`).join('');
+ $('title').textContent=pages[k]||(k==='register'?'Đăng ký':'Đăng nhập');
+ $('user').innerHTML=u?`${e(u.ten)} <a href="#home" data-out>Đăng xuất</a>`:'<a href="#login">Đăng nhập</a><a href="#register">Đăng ký</a>';
+ $('view').innerHTML=view(k);
+}
+async function hash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+document.addEventListener('submit',async ev=>{
+ ev.preventDefault();const f=ev.target,d=Object.fromEntries(new FormData(f));
+ if(f.id==='add'){db.products.push({ten:d.ten,qg:d.qg,ngay:+d.ngay,gia:+d.gia,kho:+d.kho})}
+ else{
+  const email=d.email.toLowerCase(),mk=await hash(email+d.mk),u=db.users.find(x=>x.email===email);
+  if(f.id==='reg'){if(u)return alert('Email đã được đăng ký');db.users.push({ten:d.ten,email,mk,admin:!db.users.length})}
+  else if(!u||u.mk!==mk)return alert('Sai email hoặc mật khẩu');
+  db.me=email;location.hash='home';
+ }
+ save();render();
+});
+document.addEventListener('click',ev=>{
+ const d=ev.target.dataset;
+ if('out' in d){db.me=null}
+ else if('loc' in d){loc=d.loc}
+ else if('xoa' in d){db.products.splice(+d.xoa,1)}
+ else if('buy' in d){
+  if(!me()){location.hash='login';return}
+  const p=db.products[+d.buy];p.kho--;
+  db.orders.push({id:'DH'+Date.now().toString().slice(-6),email:db.me,ten:p.ten,gia:p.gia,tt:'Chờ thanh toán'});
+  location.hash='orders';
+ } else return;
+ save();render();
+});
+document.addEventListener('change',ev=>{
+ const d=ev.target.dataset;
+ if(d.tt)db.orders[+d.tt].tt=ev.target.value;else if(d.sua)db.products[+d.i][d.sua]=+ev.target.value;else return;
+ save();
+});
+addEventListener('hashchange',render);render();
+</script></body></html>
